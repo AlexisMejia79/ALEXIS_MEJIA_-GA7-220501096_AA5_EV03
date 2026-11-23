@@ -1,11 +1,18 @@
 require('dotenv').config();
+const { EventEmitter } = require('node:events');
 const pool = require('./config/database');
 const { createApp } = require('./app');
+const { runMigrations } = require('./scripts/migrate');
+const { getTokenSecret } = require('./services/token.service');
 
 async function startServer() {
+  const eventHub = new EventEmitter();
+
   try {
+    getTokenSecret();
     await pool.query('SELECT 1');
-    const app = createApp(pool);
+    await runMigrations(pool);
+    const app = createApp(pool, { eventHub });
     const port = Number(process.env.PORT || 3000);
     const host = process.env.HOST || '127.0.0.1';
     const server = app.listen(port, host, () => {

@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/reports/sellers/{{sellerId}}?from={{today}}&to={{today}}"
+method: GET
+queryParams:
+  - key: from
+    value: '{{today}}'
+  - key: to
+    value: '{{today}}'
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Informe del vendedor incluye ventas y desglose', function () {
+        pm.response.to.have.status(200);
+        const report = pm.response.json().data;
+        pm.expect(report.summary.saleCount).to.be.at.least(1);
+        pm.expect(report.products).to.be.an('array').that.is.not.empty;
+      });
+    language: text/javascript
+order: 19000

@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/sync/changes?cursor=0&limit=100"
+method: GET
+queryParams:
+  - key: cursor
+    value: '0'
+  - key: limit
+    value: '100'
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Cambios disponibles para el comercio', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().data).to.be.an('array').that.is.not.empty;
+        pm.expect(pm.response.json()).to.have.property('nextCursor');
+      });
+    language: text/javascript
+order: 21000

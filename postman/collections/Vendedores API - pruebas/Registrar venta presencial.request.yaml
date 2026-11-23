@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{baseUrl}}/sales"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "paymentMethod": "nequi",
+      "customerId": {{customerId}},
+      "syncId": "{{saleSyncId}}",
+      "items": [{ "productId": {{productId}}, "quantity": 2 }]
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('saleSyncId', pm.variables.replaceIn('{{$guid}}'));
+      pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Venta guardada y existencias descontadas', function () {
+        pm.response.to.have.status(201);
+        const sale = pm.response.json().data;
+        pm.expect(sale.total).to.eql('5200.00');
+        pm.collectionVariables.set('saleId', sale.id);
+      });
+    language: text/javascript
+order: 15000

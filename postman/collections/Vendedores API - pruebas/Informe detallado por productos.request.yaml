@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/reports/products?from={{today}}&to={{today}}"
+method: GET
+queryParams:
+  - key: from
+    value: '{{today}}'
+  - key: to
+    value: '{{today}}'
+headers:
+  Authorization: "Bearer {{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Informe por producto devuelve ingresos y unidades', function () {
+        pm.response.to.have.status(200);
+        const product = pm.response.json().data.find((item) => item.productId === Number(pm.collectionVariables.get('productId')));
+        pm.expect(product.unitsSold).to.be.at.least(2);
+        pm.expect(product.revenue).to.be.at.least(5200);
+      });
+    language: text/javascript
+order: 17000

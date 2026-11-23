@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{baseUrl}}/products"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "name": "Manzana Postman",
+      "description": "Manzana fresca por unidad",
+      "price": 2500,
+      "cost": 1400,
+      "stock": 10,
+      "unit": "unidad",
+      "supplierId": {{supplierId}},
+      "imageUrl": "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=640",
+      "imageAttribution": "Unsplash — fuente de imagen libre"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Producto e inventario creados', function () {
+        pm.response.to.have.status(201);
+        const product = pm.response.json().data;
+        pm.expect(product.imageUrl).to.include('images.unsplash.com');
+        pm.expect(product.imageAttribution).to.be.a('string');
+        pm.collectionVariables.set('productId', product.id);
+        pm.collectionVariables.set('productSyncId', product.syncId);
+        pm.collectionVariables.set('productVersion', product.version);
+      });
+    language: text/javascript
+order: 7000

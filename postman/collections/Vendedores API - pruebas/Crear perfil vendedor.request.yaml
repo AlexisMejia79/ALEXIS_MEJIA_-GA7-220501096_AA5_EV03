@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{baseUrl}}/users"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "displayName": "Vendedor Postman",
+      "email": "{{sellerEmail}}",
+      "password": "{{sellerPassword}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const runId = Date.now();
+      pm.collectionVariables.set('sellerEmail', `seller-${runId}@example.com`);
+      pm.collectionVariables.set('sellerPassword', `Vendedor${runId}B2`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Perfil vendedor creado', function () {
+        pm.response.to.have.status(201);
+        pm.expect(pm.response.json().data.role).to.eql('seller');
+        pm.collectionVariables.set('sellerId', pm.response.json().data.id);
+      });
+    language: text/javascript
+order: 9000

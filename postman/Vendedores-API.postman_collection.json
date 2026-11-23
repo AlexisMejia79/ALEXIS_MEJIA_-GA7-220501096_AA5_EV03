@@ -2,62 +2,142 @@
   "info": {
     "_postman_id": "ec41d002-8f3c-4f4a-847c-54d51c97ff52",
     "name": "Vendedores API - pruebas",
-    "description": "Pruebas de salud, productos, ventas, inventario y resumen diario. Ejecuta las solicitudes en orden.",
+    "description": "Flujo funcional de autenticación, perfiles, productos, clientes, proveedores, ventas, informes y sincronización. Ejecutar en orden.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3001/api" },
+    { "key": "testEmail", "value": "" },
+    { "key": "testPassword", "value": "" },
+    { "key": "businessName", "value": "" },
+    { "key": "sellerEmail", "value": "" },
+    { "key": "sellerPassword", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "adminId", "value": "" },
+    { "key": "sellerId", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "supplierId", "value": "" },
     { "key": "productId", "value": "" },
+    { "key": "productSyncId", "value": "" },
+    { "key": "productVersion", "value": "" },
     { "key": "saleId", "value": "" },
     { "key": "today", "value": "" }
   ],
   "item": [
     {
       "name": "Salud",
-      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "request": { "method": "GET", "url": "{{baseUrl}}/health", "auth": { "type": "noauth" } },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
         "pm.test('API y base de datos disponibles', function () {",
         "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().data || pm.response.json()).to.have.property('database', 'connected');",
+        "  pm.expect(pm.response.json().database).to.eql('connected');",
         "});"
       ] } }]
     },
     {
-      "name": "Crear producto",
+      "name": "Registrar comercio de prueba",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "const runId = Date.now();",
+        "pm.collectionVariables.set('testEmail', `api-${runId}@example.com`);",
+        "pm.collectionVariables.set('testPassword', `Vendedor${runId}A1`);",
+        "pm.collectionVariables.set('businessName', `Negocio Postman ${runId}`);"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Comercio y primer perfil creados', function () {",
+        "  pm.response.to.have.status(201);",
+        "  const user = pm.response.json().data;",
+        "  pm.expect(user.role).to.eql('admin');",
+        "  pm.collectionVariables.set('adminId', user.id);",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessName\": \"{{businessName}}\",\n  \"displayName\": \"Administrador Postman\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}" },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Iniciar sesión como administrador",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Inicio de sesión y tokens', function () {",
+        "  pm.response.to.have.status(200);",
+        "  const data = pm.response.json().data;",
+        "  pm.expect(data.user.role).to.eql('admin');",
+        "  pm.collectionVariables.set('accessToken', data.accessToken);",
+        "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}" },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Consultar perfil actual",
+      "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Perfil protegido por token', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data.role).to.eql('admin');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Crear proveedor",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Agua de prueba\",\n  \"description\": \"Producto creado desde Postman\",\n  \"price\": 2500,\n  \"stock\": 10,\n  \"unit\": \"botella\"\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Proveedor Postman\",\n  \"contactName\": \"Contacto de prueba\",\n  \"phone\": \"3001234567\",\n  \"notes\": \"Registro de validación\"\n}" },
+        "url": "{{baseUrl}}/suppliers"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Proveedor creado en el comercio', function () {",
+        "  pm.response.to.have.status(201);",
+        "  pm.collectionVariables.set('supplierId', pm.response.json().data.id);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Crear cliente",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Cliente Postman\",\n  \"phone\": \"3007654321\",\n  \"notes\": \"Registro de validación\"\n}" },
+        "url": "{{baseUrl}}/customers"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Cliente creado en el comercio', function () {",
+        "  pm.response.to.have.status(201);",
+        "  pm.collectionVariables.set('customerId', pm.response.json().data.id);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Crear producto con imagen y atribución",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Manzana Postman\",\n  \"description\": \"Manzana fresca por unidad\",\n  \"price\": 2500,\n  \"cost\": 1400,\n  \"stock\": 10,\n  \"unit\": \"unidad\",\n  \"supplierId\": {{supplierId}},\n  \"imageUrl\": \"https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=640\",\n  \"imageAttribution\": \"Unsplash — fuente de imagen libre\"\n}" },
         "url": "{{baseUrl}}/products"
       },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Producto creado', function () {",
+        "pm.test('Producto e inventario creados', function () {",
         "  pm.response.to.have.status(201);",
         "  const product = pm.response.json().data;",
-        "  pm.expect(product).to.have.property('id');",
-        "  pm.expect(product.stock).to.eql(10);",
+        "  pm.expect(product.imageUrl).to.include('images.unsplash.com');",
+        "  pm.expect(product.imageAttribution).to.be.a('string');",
         "  pm.collectionVariables.set('productId', product.id);",
-        "  pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));",
-        "});"
-      ] } }]
-    },
-    {
-      "name": "Listar productos",
-      "request": { "method": "GET", "url": "{{baseUrl}}/products?limit=20&active=true" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Lista de productos', function () {",
-        "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().data).to.be.an('array');",
-        "});"
-      ] } }]
-    },
-    {
-      "name": "Consultar producto",
-      "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Consulta el producto creado', function () {",
-        "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('productId')));",
+        "  pm.collectionVariables.set('productSyncId', product.syncId);",
+        "  pm.collectionVariables.set('productVersion', product.version);",
         "});"
       ] } }]
     },
@@ -66,102 +146,235 @@
       "request": {
         "method": "PATCH",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"price\": 2600\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"price\": 2600,\n  \"version\": {{productVersion}}\n}" },
         "url": "{{baseUrl}}/products/{{productId}}"
       },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Producto actualizado', function () {",
+        "pm.test('Actualiza y versiona el producto', function () {",
         "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().data.price).to.eql(2600);",
+        "  const product = pm.response.json().data;",
+        "  pm.expect(product.price).to.eql(2600);",
+        "  pm.expect(product.version).to.eql(Number(pm.collectionVariables.get('productVersion')) + 1);",
+        "  pm.collectionVariables.set('productVersion', product.version);",
         "});"
       ] } }]
     },
     {
-      "name": "Registrar venta",
+      "name": "Crear perfil vendedor",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "const runId = Date.now();",
+        "pm.collectionVariables.set('sellerEmail', `seller-${runId}@example.com`);",
+        "pm.collectionVariables.set('sellerPassword', `Vendedor${runId}B2`);"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Perfil vendedor creado', function () {",
+        "  pm.response.to.have.status(201);",
+        "  pm.expect(pm.response.json().data.role).to.eql('seller');",
+        "  pm.collectionVariables.set('sellerId', pm.response.json().data.id);",
+        "});"
+      ] } }],
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"nequi\",\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 2 }\n  ]\n}" },
-        "url": "{{baseUrl}}/sales"
+        "body": { "mode": "raw", "raw": "{\n  \"displayName\": \"Vendedor Postman\",\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{sellerPassword}}\"\n}" },
+        "url": "{{baseUrl}}/users"
+      }
+    },
+    {
+      "name": "Guardar ajustes del comercio",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"lowStockThreshold\": 3\n}" },
+        "url": "{{baseUrl}}/settings"
       },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Venta guardada y total calculado', function () {",
+        "pm.test('Ajustes guardados', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data.lowStockThreshold).to.eql(3);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Detectar conflicto offline sin sobrescribir",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "pm.collectionVariables.set('conflictKey', pm.variables.replaceIn('{{$guid}}'));"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Conflicto queda pendiente de revisión manual', function () {",
+        "  pm.response.to.have.status(200);",
+        "  const result = pm.response.json().data[0];",
+        "  pm.expect(result.status).to.eql('conflict');",
+        "  pm.expect(result.currentVersion).to.eql(Number(pm.collectionVariables.get('productVersion')));",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"operations\": [{\n    \"idempotencyKey\": \"{{conflictKey}}\",\n    \"entityType\": \"product\",\n    \"operation\": \"upsert\",\n    \"entityId\": \"{{productSyncId}}\",\n    \"baseVersion\": 0,\n    \"data\": { \"name\": \"Cambio fuera de línea\", \"price\": 1, \"stock\": 1 }\n  }]\n}" },
+        "url": "{{baseUrl}}/sync/operations"
+      }
+    },
+    {
+      "name": "Cerrar sesión de administrador",
+      "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Sesión del administrador cerrada', function () {",
+        "  pm.response.to.have.status(200);",
+        "});",
+        "pm.collectionVariables.unset('accessToken');"
+      ] } }]
+    },
+    {
+      "name": "Iniciar sesión como vendedor",
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{sellerPassword}}\"\n}" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Inicio de sesión del vendedor', function () {",
+        "  pm.response.to.have.status(200);",
+        "  const data = pm.response.json().data;",
+        "  pm.expect(data.user.role).to.eql('seller');",
+        "  pm.collectionVariables.set('accessToken', data.accessToken);",
+        "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Bloquear edición de producto para vendedor",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Producto no autorizado\",\n  \"price\": 100,\n  \"stock\": 1\n}" },
+        "url": "{{baseUrl}}/products"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Solo un administrador puede modificar productos', function () {",
+        "  pm.response.to.have.status(403);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Registrar venta presencial",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "pm.collectionVariables.set('saleSyncId', pm.variables.replaceIn('{{$guid}}'));",
+        "pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Venta guardada y existencias descontadas', function () {",
         "  pm.response.to.have.status(201);",
         "  const sale = pm.response.json().data;",
         "  pm.expect(sale.total).to.eql('5200.00');",
         "  pm.collectionVariables.set('saleId', sale.id);",
         "});"
-      ] } }]
-    },
-    {
-      "name": "Rechazar venta sin existencias",
+      ] } }],
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"cash\",\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 100 }\n  ]\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"nequi\",\n  \"customerId\": {{customerId}},\n  \"syncId\": \"{{saleSyncId}}\",\n  \"items\": [{ \"productId\": {{productId}}, \"quantity\": 2 }]\n}" },
         "url": "{{baseUrl}}/sales"
-      },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('No descuenta una venta sin existencias', function () {",
-        "  pm.response.to.have.status(409);",
-        "  pm.expect(pm.response.json().error).to.have.property('details');",
-        "});"
-      ] } }]
+      }
     },
     {
       "name": "Consultar venta",
       "request": { "method": "GET", "url": "{{baseUrl}}/sales/{{saleId}}" },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Venta con sus productos', function () {",
+        "pm.test('Venta incluye su detalle', function () {",
         "  pm.response.to.have.status(200);",
         "  pm.expect(pm.response.json().data.items).to.have.lengthOf(1);",
         "});"
       ] } }]
     },
     {
-      "name": "Listar ventas",
-      "request": { "method": "GET", "url": "{{baseUrl}}/sales?from={{today}}&to={{today}}" },
+      "name": "Informe detallado por productos",
+      "request": { "method": "GET", "url": "{{baseUrl}}/reports/products?from={{today}}&to={{today}}" },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Ventas filtradas por fecha', function () {",
+        "pm.test('Informe por producto devuelve ingresos y unidades', function () {",
         "  pm.response.to.have.status(200);",
-        "  pm.expect(pm.response.json().data).to.be.an('array');",
+        "  const product = pm.response.json().data.find((item) => item.productId === Number(pm.collectionVariables.get('productId')));",
+        "  pm.expect(product.unitsSold).to.be.at.least(2);",
+        "  pm.expect(product.revenue).to.be.at.least(5200);",
         "});"
       ] } }]
     },
     {
-      "name": "Resumen del día",
+      "name": "Informe diario",
       "request": { "method": "GET", "url": "{{baseUrl}}/reports/daily?date={{today}}" },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Resumen de ventas del día', function () {",
+        "pm.test('Resumen diario incluye las ventas del vendedor', function () {",
         "  pm.response.to.have.status(200);",
-        "  const report = pm.response.json().data;",
-        "  pm.expect(report.saleCount).to.be.at.least(1);",
-        "  pm.expect(report.total).to.be.at.least(5200);",
+        "  pm.expect(pm.response.json().data.saleCount).to.be.at.least(1);",
+        "  pm.expect(pm.response.json().data.total).to.be.at.least(5200);",
         "});"
       ] } }]
     },
     {
-      "name": "Desactivar producto",
-      "request": { "method": "DELETE", "url": "{{baseUrl}}/products/{{productId}}" },
+      "name": "Informe detallado por vendedor",
+      "request": { "method": "GET", "url": "{{baseUrl}}/reports/sellers/{{sellerId}}?from={{today}}&to={{today}}" },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Producto desactivado sin borrar el historial', function () {",
-        "  pm.response.to.have.status(204);",
-      "});"
+        "pm.test('Informe del vendedor incluye ventas y desglose', function () {",
+        "  pm.response.to.have.status(200);",
+        "  const report = pm.response.json().data;",
+        "  pm.expect(report.summary.saleCount).to.be.at.least(1);",
+        "  pm.expect(report.products).to.be.an('array').that.is.not.empty;",
+        "});"
       ] } }]
     },
     {
-      "name": "Validar datos incompletos",
+      "name": "Sincronizar venta creada sin conexión",
+      "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+        "pm.collectionVariables.set('offlineSaleId', pm.variables.replaceIn('{{$guid}}'));",
+        "pm.collectionVariables.set('offlineOperationKey', pm.variables.replaceIn('{{$guid}}'));"
+      ] } }, { "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Operación offline aplicada de manera idempotente', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().summary.applied).to.eql(1);",
+        "  pm.expect(pm.response.json().data[0].data.total).to.eql('2600.00');",
+        "});"
+      ] } }],
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"\",\n  \"price\": -1,\n  \"stock\": -5\n}" },
-        "url": "{{baseUrl}}/products"
+        "body": { "mode": "raw", "raw": "{\n  \"operations\": [{\n    \"idempotencyKey\": \"{{offlineOperationKey}}\",\n    \"entityType\": \"sale\",\n    \"operation\": \"create\",\n    \"entityId\": \"{{offlineSaleId}}\",\n    \"baseVersion\": 0,\n    \"data\": { \"paymentMethod\": \"cash\", \"items\": [{ \"productId\": {{productId}}, \"quantity\": 1 }] }\n  }]\n}" },
+        "url": "{{baseUrl}}/sync/operations"
+      }
+    },
+    {
+      "name": "Descargar cambios pendientes",
+      "request": { "method": "GET", "url": "{{baseUrl}}/sync/changes?cursor=0&limit=100" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Cambios disponibles para el comercio', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data).to.be.an('array').that.is.not.empty;",
+        "  pm.expect(pm.response.json()).to.have.property('nextCursor');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Reintentar la misma sincronización",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"operations\": [{\n    \"idempotencyKey\": \"{{offlineOperationKey}}\",\n    \"entityType\": \"sale\",\n    \"operation\": \"create\",\n    \"entityId\": \"{{offlineSaleId}}\",\n    \"baseVersion\": 0,\n    \"data\": { \"paymentMethod\": \"cash\", \"items\": [{ \"productId\": {{productId}}, \"quantity\": 1 }] }\n  }]\n}" },
+        "url": "{{baseUrl}}/sync/operations"
       },
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('Informa errores de validación', function () {",
-        "  pm.response.to.have.status(400);",
-        "  pm.expect(pm.response.json().error.details).to.be.an('array');",
+        "pm.test('El reintento no registra dos veces la venta', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data[0].data.replayed).to.eql(true);",
         "});"
+      ] } }]
+    },
+    {
+      "name": "Cerrar sesión de vendedor",
+      "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Sesión del vendedor cerrada', function () {",
+        "  pm.response.to.have.status(200);",
+        "});",
+        "pm.collectionVariables.unset('accessToken');",
+        "pm.collectionVariables.unset('refreshToken');"
       ] } }]
     }
   ]

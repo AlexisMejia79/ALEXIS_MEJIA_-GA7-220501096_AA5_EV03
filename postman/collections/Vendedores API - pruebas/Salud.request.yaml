@@ -6,7 +6,7 @@ scripts:
     code: |-
       pm.test('API y base de datos disponibles', function () {
         pm.response.to.have.status(200);
-        pm.expect(pm.response.json().data || pm.response.json()).to.have.property('database', 'connected');
+        pm.expect(pm.response.json().database).to.eql('connected');
       });
     language: text/javascript
 order: 1000

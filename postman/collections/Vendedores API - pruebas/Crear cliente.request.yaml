@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/customers"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "name": "Cliente Postman",
+      "phone": "3007654321",
+      "notes": "Registro de validación"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Cliente creado en el comercio', function () {
+        pm.response.to.have.status(201);
+        pm.collectionVariables.set('customerId', pm.response.json().data.id);
+      });
+    language: text/javascript
+order: 6000

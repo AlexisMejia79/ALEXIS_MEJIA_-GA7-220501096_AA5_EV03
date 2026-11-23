@@ -1,7 +1,22 @@
 $kind: collection
-description: Pruebas de salud, productos, ventas, inventario y resumen diario. Ejecuta las solicitudes en orden.
+description: Flujo funcional de autenticación, perfiles, productos, clientes, proveedores, ventas, informes y sincronización. Ejecutar en orden.
 variables:
   baseUrl: http://localhost:3001/api
+  testEmail: ""
+  testPassword: ""
+  businessName: ""
+  sellerEmail: ""
+  sellerPassword: ""
+  adminId: ""
+  sellerId: ""
+  customerId: ""
+  supplierId: ""
   productId: ""
+  productSyncId: ""
+  productVersion: ""
   saleId: ""
   today: ""
+  conflictKey: ""
+  saleSyncId: ""
+  offlineSaleId: ""
+  offlineOperationKey: ""

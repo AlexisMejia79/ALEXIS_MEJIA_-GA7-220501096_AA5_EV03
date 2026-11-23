@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{baseUrl}}/sync/operations"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "operations": [{
+        "idempotencyKey": "{{conflictKey}}",
+        "entityType": "product",
+        "operation": "upsert",
+        "entityId": "{{productSyncId}}",
+        "baseVersion": 0,
+        "data": { "name": "Cambio fuera de línea", "price": 1, "stock": 1 }
+      }]
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set('conflictKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Conflicto queda pendiente de revisión manual', function () {
+        pm.response.to.have.status(200);
+        const result = pm.response.json().data[0];
+        pm.expect(result.status).to.eql('conflict');
+        pm.expect(result.currentVersion).to.eql(Number(pm.collectionVariables.get('productVersion')));
+      });
+    language: text/javascript
+order: 11000

@@ -2,6 +2,8 @@ const { z } = require('zod');
 
 const createSaleSchema = z.object({
   paymentMethod: z.enum(['cash', 'transfer', 'nequi', 'daviplata']),
+  customerId: z.number().int().positive().nullable().optional(),
+  syncId: z.string().uuid().optional(),
   items: z.array(z.object({
     productId: z.number().int().positive(),
     quantity: z.number().int().positive().max(100000)

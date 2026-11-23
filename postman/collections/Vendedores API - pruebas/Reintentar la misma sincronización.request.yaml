@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/sync/operations"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "operations": [{
+        "idempotencyKey": "{{offlineOperationKey}}",
+        "entityType": "sale",
+        "operation": "create",
+        "entityId": "{{offlineSaleId}}",
+        "baseVersion": 0,
+        "data": { "paymentMethod": "cash", "items": [{ "productId": {{productId}}, "quantity": 1 }] }
+      }]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('El reintento no registra dos veces la venta', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().data[0].data.replayed).to.eql(true);
+      });
+    language: text/javascript
+order: 22000

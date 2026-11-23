@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/suppliers"
+method: POST
+headers:
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
+body:
+  type: text
+  content: |-
+    {
+      "name": "Proveedor Postman",
+      "contactName": "Contacto de prueba",
+      "phone": "3001234567",
+      "notes": "Registro de validación"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Proveedor creado en el comercio', function () {
+        pm.response.to.have.status(201);
+        pm.collectionVariables.set('supplierId', pm.response.json().data.id);
+      });
+    language: text/javascript
+order: 5000

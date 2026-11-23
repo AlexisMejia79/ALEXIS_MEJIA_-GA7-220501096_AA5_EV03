@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{testEmail}}",
+      "password": "{{testPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Inicio de sesión y tokens', function () {
+        pm.response.to.have.status(200);
+        const data = pm.response.json().data;
+        pm.expect(data.user.role).to.eql('admin');
+        pm.collectionVariables.set('accessToken', data.accessToken);
+        pm.collectionVariables.set('refreshToken', data.refreshToken);
+      });
+    language: text/javascript
+order: 3000

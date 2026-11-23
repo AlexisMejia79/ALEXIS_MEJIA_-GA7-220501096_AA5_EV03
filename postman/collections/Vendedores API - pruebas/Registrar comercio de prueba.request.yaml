@@ -1,0 +1,32 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/register"
+method: POST
+headers:
+  Content-Type: "application/json"
+body:
+  type: text
+  content: |-
+    {
+      "businessName": "{{businessName}}",
+      "displayName": "Administrador Postman",
+      "email": "{{testEmail}}",
+      "password": "{{testPassword}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const runId = Date.now();
+      pm.collectionVariables.set('testEmail', `api-${runId}@example.com`);
+      pm.collectionVariables.set('testPassword', `Vendedor${runId}A1`);
+      pm.collectionVariables.set('businessName', `Negocio Postman ${runId}`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Comercio y primer perfil creados', function () {
+        pm.response.to.have.status(201);
+        const user = pm.response.json().data;
+        pm.expect(user.role).to.eql('admin');
+        pm.collectionVariables.set('adminId', user.id);
+      });
+    language: text/javascript
+order: 2000

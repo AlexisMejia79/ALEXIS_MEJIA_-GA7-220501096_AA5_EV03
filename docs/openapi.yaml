@@ -1,13 +1,17 @@
 openapi: 3.0.3
 info:
   title: API para vendedores ambulantes
-  version: 1.0.0
-  description: API para administrar productos, inventario, ventas y resumen diario.
+  version: 2.0.0
+  description: API multi-comercio para vendedores ambulantes colombianos. Tokens Bearer; importable en Postman.
 servers:
   - url: http://localhost:3001/api
+security:
+  - bearerAuth: []
 paths:
   /health:
     get:
+      operationId: checkHealth
+      security: []
       summary: Comprobar la API y la base de datos
       responses:
         '200':
@@ -20,193 +24,536 @@ paths:
                   status: { type: string, example: ok }
                   database: { type: string, example: connected }
                   timestamp: { type: string, format: date-time }
+  /auth/register:
+    post:
+      operationId: registerBusiness
+      security: []
+      summary: Crear comercio y primer administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [businessName, displayName, email, password]
+              properties:
+                businessName: { type: string, minLength: 2, maxLength: 120 }
+                displayName: { type: string, minLength: 2, maxLength: 100 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 128 }
+      responses:
+        '201': { description: Comercio creado. }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      operationId: login
+      security: []
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, maxLength: 128 }
+      responses:
+        '200': { description: Tokens y perfil autenticado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      security: []
+      summary: Rotar refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200': { description: Nuevos tokens. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Cerrar sesión actual
+      responses:
+        '200': { description: Sesión revocada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      summary: Consultar perfil autenticado
+      responses:
+        '200': { description: Perfil actual. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      summary: Cambiar contraseña y cerrar sesiones previas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 10 }
+      responses:
+        '200': { description: Contraseña actualizada. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /users:
+    get:
+      operationId: listUsers
+      summary: Listar perfiles del comercio (admin)
+      responses:
+        '200': { description: Perfiles encontrados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createSeller
+      summary: Crear perfil vendedor (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, email, password]
+              properties:
+                displayName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+      responses:
+        '201': { description: Perfil creado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      summary: Actualizar nombre, rol o estado de un perfil (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                role: { type: string, enum: [admin, seller] }
+                active: { type: boolean }
+      responses:
+        '200': { description: Perfil actualizado. }
+        '409': { $ref: '#/components/responses/Conflict' }
   /products:
     get:
-      summary: Listar productos
+      operationId: listProducts
+      summary: Listar productos del comercio
       parameters:
         - { name: search, in: query, schema: { type: string } }
         - { name: active, in: query, schema: { type: boolean } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
       responses:
-        '200':
-          description: Productos encontrados.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProductList' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '200': { description: 'Productos con precio, existencias e imagen.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
-      summary: Crear producto
+      operationId: createProduct
+      summary: Crear producto (admin)
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ProductInput' }
       responses:
-        '201':
-          description: Producto creado.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '201': { description: Producto creado. }
         '400': { $ref: '#/components/responses/BadRequest' }
   /products/{id}:
     parameters:
-      - { $ref: '#/components/parameters/Id' }
+      - $ref: '#/components/parameters/Id'
     get:
+      operationId: getProduct
       summary: Consultar producto
       responses:
-        '200':
-          description: Producto encontrado.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '200': { description: Producto encontrado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
-      summary: Actualizar campos de un producto
+      operationId: updateProduct
+      summary: Actualizar producto con control de versión (admin)
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ProductPatch' }
       responses:
-        '200':
-          description: Producto actualizado.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProductResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '200': { description: Producto actualizado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
-      summary: Desactivar producto sin borrar su historial
+      operationId: deleteProduct
+      summary: Desactivar producto sin borrar el historial
       responses:
         '204': { description: Producto desactivado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /customers:
+    get:
+      operationId: listCustomers
+      summary: Listar clientes del comercio
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200': { description: Clientes encontrados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createCustomer
+      summary: Crear cliente (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerInput' }
+      responses:
+        '201': { description: Cliente creado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getCustomer
+      summary: Consultar cliente
+      responses:
+        '200': { description: Cliente encontrado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateCustomer
+      summary: Actualizar cliente con control de versión (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerPatch' }
+      responses:
+        '200': { description: Cliente actualizado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteCustomer
+      summary: Desactivar cliente (admin)
+      responses:
+        '204': { description: Cliente desactivado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /suppliers:
+    get:
+      operationId: listSuppliers
+      summary: Listar proveedores del comercio
+      responses:
+        '200': { description: Proveedores encontrados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createSupplier
+      summary: Crear proveedor (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierInput' }
+      responses:
+        '201': { description: Proveedor creado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /suppliers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSupplier
+      summary: Consultar proveedor
+      responses:
+        '200': { description: Proveedor encontrado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateSupplier
+      summary: Actualizar proveedor con control de versión (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierPatch' }
+      responses:
+        '200': { description: Proveedor actualizado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteSupplier
+      summary: Desactivar proveedor (admin)
+      responses:
+        '204': { description: Proveedor desactivado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /sales:
     get:
-      summary: Listar ventas
+      operationId: listSales
+      summary: Consultar ventas del comercio o del vendedor autenticado
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
       responses:
-        '200':
-          description: Ventas encontradas.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SaleList' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '200': { description: Ventas encontradas. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
-      summary: Registrar venta y descontar inventario
+      operationId: createSale
+      summary: Registrar una venta y descontar existencias
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SaleInput' }
       responses:
-        '201':
-          description: Venta registrada.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SaleResponse' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Existencias insuficientes.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '201': { description: Venta registrada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /sales/{id}:
-    parameters:
-      - { $ref: '#/components/parameters/Id' }
     get:
-      summary: Consultar venta y detalle de productos
+      operationId: getSale
+      summary: Consultar venta y detalle
+      parameters:
+        - $ref: '#/components/parameters/Id'
       responses:
-        '200':
-          description: Venta encontrada.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SaleResponse' }
+        '200': { description: Venta encontrada. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /reports/daily:
     get:
-      summary: Consultar el resumen de ventas de un día
+      operationId: dailyReport
+      summary: Resumen por fecha y medio de pago
       parameters:
         - { name: date, in: query, schema: { type: string, format: date } }
       responses:
-        '200':
-          description: Resumen diario.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
+        '200': { description: Totales de ventas de la fecha. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/products:
+    get:
+      operationId: productReport
+      summary: Ingresos, unidades y margen conocido por producto
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Informe de productos. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/sellers:
+    get:
+      operationId: sellerReport
+      summary: Ventas, pagos e ingresos por vendedor
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Informe de vendedores. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/sellers/{id}:
+    get:
+      operationId: sellerDetailReport
+      summary: Informe individual del vendedor con productos
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Informe detallado. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reports/inventory:
+    get:
+      operationId: inventoryReport
+      summary: Historial de entradas, ajustes y ventas de inventario
+      parameters:
+        - { name: productId, in: query, schema: { type: integer } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { description: Movimientos encontrados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Consultar ajustes del comercio
+      responses:
+        '200': { description: Ajustes del comercio autenticado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      operationId: updateSettings
+      summary: Actualizar ajustes (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                businessName: { type: string, maxLength: 120 }
+                lowStockThreshold: { type: integer, minimum: 0 }
+                currency: { type: string, enum: [COP] }
+                timeZone: { type: string, enum: [America/Bogota] }
+      responses:
+        '200': { description: Ajustes guardados. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /sync/operations:
+    post:
+      operationId: pushOfflineOperations
+      summary: Sincronizar cambios pendientes con control de idempotencia y conflicto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operations]
+              properties:
+                operations:
+                  type: array
+                  maxItems: 50
+                  items:
                     type: object
+                    required: [idempotencyKey, entityType, operation, entityId]
                     properties:
-                      date: { type: string, format: date }
-                      saleCount: { type: integer }
-                      total: { type: number }
-                      cashTotal: { type: number }
-                      digitalTotal: { type: number }
-        '400': { $ref: '#/components/responses/BadRequest' }
+                      idempotencyKey: { type: string, format: uuid }
+                      entityType: { type: string, enum: [product, customer, supplier, sale] }
+                      operation: { type: string, enum: [upsert, delete, create] }
+                      entityId: { type: string, format: uuid }
+                      baseVersion: { type: integer, minimum: 0 }
+                      data: { type: object }
+      responses:
+        '200': { description: 'Resultados aplicados, inválidos o pendientes de revisión manual.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /sync/changes:
+    get:
+      operationId: pullSyncChanges
+      summary: Descargar cambios desde un cursor
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: Cambios del comercio y siguiente cursor.
+          headers:
+            X-Sync-Cursor: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /sync/events:
+    get:
+      operationId: subscribeSyncEvents
+      summary: Recibir avisos SSE de cambios
+      responses:
+        '200':
+          description: Flujo `text/event-stream`; descarga el detalle mediante `/sync/changes`.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     Id:
       name: id
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
   schemas:
-    Product:
-      type: object
-      properties:
-        id: { type: integer }
-        name: { type: string }
-        description: { type: string, nullable: true }
-        price: { type: number, example: 2500 }
-        stock: { type: integer }
-        unit: { type: string, example: unidad }
-        active: { type: integer, enum: [0, 1] }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
     ProductInput:
       type: object
-      additionalProperties: false
       required: [name, price, stock]
       properties:
         name: { type: string, minLength: 2, maxLength: 100 }
-        description: { type: string, maxLength: 500, nullable: true }
-        price: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 9999999999.99 }
+        description: { type: string, nullable: true, maxLength: 500 }
+        price: { type: number, minimum: 0, exclusiveMinimum: true }
+        cost: { type: number, minimum: 0, nullable: true }
         stock: { type: integer, minimum: 0 }
-        unit: { type: string, minLength: 1, maxLength: 30, default: unidad }
+        unit: { type: string, maxLength: 30, default: unidad }
+        supplierId: { type: integer, nullable: true }
+        imageUrl: { type: string, format: uri, nullable: true }
+        imageAttribution: { type: string, maxLength: 255, nullable: true }
     ProductPatch:
       type: object
-      additionalProperties: false
-      minProperties: 1
+      description: Enviar al menos un campo; `version` permite detectar conflictos.
       properties:
         name: { type: string, minLength: 2, maxLength: 100 }
-        description: { type: string, maxLength: 500, nullable: true }
-        price: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 9999999999.99 }
+        description: { type: string, nullable: true, maxLength: 500 }
+        price: { type: number, minimum: 0, exclusiveMinimum: true }
+        cost: { type: number, minimum: 0, nullable: true }
         stock: { type: integer, minimum: 0 }
-        unit: { type: string, minLength: 1, maxLength: 30 }
-    ProductResponse:
+        unit: { type: string, maxLength: 30 }
+        supplierId: { type: integer, nullable: true }
+        imageUrl: { type: string, format: uri, nullable: true }
+        imageAttribution: { type: string, maxLength: 255, nullable: true }
+        version: { type: integer, minimum: 1 }
+    CustomerInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+        address: { type: string, maxLength: 255, nullable: true }
+        notes: { type: string, maxLength: 500, nullable: true }
+    CustomerPatch:
       type: object
       properties:
-        data: { $ref: '#/components/schemas/Product' }
-    ProductList:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+        address: { type: string, maxLength: 255, nullable: true }
+        notes: { type: string, maxLength: 500, nullable: true }
+        version: { type: integer, minimum: 1 }
+    SupplierInput:
+      allOf:
+        - $ref: '#/components/schemas/CustomerInput'
+      properties:
+        contactName: { type: string, maxLength: 100, nullable: true }
+        taxId: { type: string, maxLength: 40, nullable: true }
+    SupplierPatch:
       type: object
       properties:
-        data:
-          type: array
-          items: { $ref: '#/components/schemas/Product' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        contactName: { type: string, maxLength: 100, nullable: true }
+        email: { type: string, format: email, nullable: true }
+        phone: { type: string, maxLength: 30, nullable: true }
+        taxId: { type: string, maxLength: 40, nullable: true }
+        address: { type: string, maxLength: 255, nullable: true }
+        notes: { type: string, maxLength: 500, nullable: true }
+        version: { type: integer, minimum: 1 }
     SaleInput:
       type: object
-      additionalProperties: false
       required: [paymentMethod, items]
       properties:
         paymentMethod: { type: string, enum: [cash, transfer, nequi, daviplata] }
+        customerId: { type: integer, nullable: true }
+        syncId: { type: string, format: uuid }
         items:
           type: array
           minItems: 1
@@ -217,43 +564,7 @@ components:
             properties:
               productId: { type: integer, minimum: 1 }
               quantity: { type: integer, minimum: 1 }
-    Sale:
-      type: object
-      properties:
-        id: { type: integer }
-        total:
-          oneOf:
-            - { type: string }
-            - { type: number }
-        paymentMethod: { type: string }
-        createdAt: { type: string, format: date-time }
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              productId: { type: integer }
-              productName: { type: string }
-              quantity: { type: integer }
-              unitPrice: { type: number }
-              lineTotal: { type: number }
-    SaleResponse:
-      type: object
-      properties:
-        data: { $ref: '#/components/schemas/Sale' }
-    SaleList:
-      type: object
-      properties:
-        data:
-          type: array
-          items: { $ref: '#/components/schemas/Sale' }
-        pagination: { $ref: '#/components/schemas/Pagination' }
-    Pagination:
-      type: object
-      properties:
-        limit: { type: integer }
-        offset: { type: integer }
-    ErrorResponse:
+    Error:
       type: object
       properties:
         error:
@@ -263,12 +574,27 @@ components:
             details: { type: array, items: { type: object } }
   responses:
     BadRequest:
-      description: La solicitud no cumple las validaciones.
+      description: Datos inválidos.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Falta una sesión válida.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Perfil sin permiso para esta acción.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     NotFound:
-      description: No se encontró el recurso.
+      description: Recurso no encontrado.
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Conflicto de versión, stock o idempotencia.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

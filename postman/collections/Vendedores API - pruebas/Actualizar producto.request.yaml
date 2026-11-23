@@ -2,19 +2,24 @@ $kind: http-request
 url: "{{baseUrl}}/products/{{productId}}"
 method: PATCH
 headers:
-  Content-Type: application/json
+  Content-Type: "application/json"
+  Authorization: "Bearer {{accessToken}}"
 body:
   type: text
   content: |-
     {
-      "price": 2600
+      "price": 2600,
+      "version": {{productVersion}}
     }
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('Producto actualizado', function () {
+      pm.test('Actualiza y versiona el producto', function () {
         pm.response.to.have.status(200);
-        pm.expect(pm.response.json().data.price).to.eql(2600);
+        const product = pm.response.json().data;
+        pm.expect(product.price).to.eql(2600);
+        pm.expect(product.version).to.eql(Number(pm.collectionVariables.get('productVersion')) + 1);
+        pm.collectionVariables.set('productVersion', product.version);
       });
     language: text/javascript
-order: 5000
+order: 8000
