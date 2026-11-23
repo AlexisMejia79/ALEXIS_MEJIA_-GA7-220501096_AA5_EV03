@@ -1,0 +1,7 @@
+$kind: collection
+description: Pruebas de salud, productos, ventas, inventario y resumen diario. Ejecuta las solicitudes en orden.
+variables:
+  baseUrl: http://localhost:3001/api
+  productId: ""
+  saleId: ""
+  today: ""

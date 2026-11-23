@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/products/{{productId}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "price": 2600
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Producto actualizado', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().data.price).to.eql(2600);
+      });
+    language: text/javascript
+order: 5000

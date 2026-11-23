@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{baseUrl}}/sales"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "paymentMethod": "nequi",
+      "items": [
+        { "productId": {{productId}}, "quantity": 2 }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Venta guardada y total calculado', function () {
+        pm.response.to.have.status(201);
+        const sale = pm.response.json().data;
+        pm.expect(sale.total).to.eql('5200.00');
+        pm.collectionVariables.set('saleId', sale.id);
+      });
+    language: text/javascript
+order: 6000

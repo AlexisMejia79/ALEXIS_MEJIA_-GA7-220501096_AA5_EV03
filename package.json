@@ -1,0 +1,23 @@
+{
+  "name": "vendedores-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API REST para apoyar ventas e inventario de vendedores ambulantes.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "mysql2": "^3.14.1",
+    "zod": "^4.6.7"
+  }
+}

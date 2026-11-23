@@ -1,0 +1,274 @@
+openapi: 3.0.3
+info:
+  title: API para vendedores ambulantes
+  version: 1.0.0
+  description: API para administrar productos, inventario, ventas y resumen diario.
+servers:
+  - url: http://localhost:3001/api
+paths:
+  /health:
+    get:
+      summary: Comprobar la API y la base de datos
+      responses:
+        '200':
+          description: Servicio disponible.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  database: { type: string, example: connected }
+                  timestamp: { type: string, format: date-time }
+  /products:
+    get:
+      summary: Listar productos
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: active, in: query, schema: { type: boolean } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Productos encontrados.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      summary: Crear producto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductInput' }
+      responses:
+        '201':
+          description: Producto creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /products/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      summary: Consultar producto
+      responses:
+        '200':
+          description: Producto encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Actualizar campos de un producto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductPatch' }
+      responses:
+        '200':
+          description: Producto actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      summary: Desactivar producto sin borrar su historial
+      responses:
+        '204': { description: Producto desactivado. }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sales:
+    get:
+      summary: Listar ventas
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: Ventas encontradas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    post:
+      summary: Registrar venta y descontar inventario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaleInput' }
+      responses:
+        '201':
+          description: Venta registrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Existencias insuficientes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /sales/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      summary: Consultar venta y detalle de productos
+      responses:
+        '200':
+          description: Venta encontrada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/daily:
+    get:
+      summary: Consultar el resumen de ventas de un día
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: Resumen diario.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      date: { type: string, format: date }
+                      saleCount: { type: integer }
+                      total: { type: number }
+                      cashTotal: { type: number }
+                      digitalTotal: { type: number }
+        '400': { $ref: '#/components/responses/BadRequest' }
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+  schemas:
+    Product:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        price: { type: number, example: 2500 }
+        stock: { type: integer }
+        unit: { type: string, example: unidad }
+        active: { type: integer, enum: [0, 1] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProductInput:
+      type: object
+      additionalProperties: false
+      required: [name, price, stock]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, maxLength: 500, nullable: true }
+        price: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 9999999999.99 }
+        stock: { type: integer, minimum: 0 }
+        unit: { type: string, minLength: 1, maxLength: 30, default: unidad }
+    ProductPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, maxLength: 500, nullable: true }
+        price: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 9999999999.99 }
+        stock: { type: integer, minimum: 0 }
+        unit: { type: string, minLength: 1, maxLength: 30 }
+    ProductResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Product' }
+    ProductList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    SaleInput:
+      type: object
+      additionalProperties: false
+      required: [paymentMethod, items]
+      properties:
+        paymentMethod: { type: string, enum: [cash, transfer, nequi, daviplata] }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productId, quantity]
+            properties:
+              productId: { type: integer, minimum: 1 }
+              quantity: { type: integer, minimum: 1 }
+    Sale:
+      type: object
+      properties:
+        id: { type: integer }
+        total:
+          oneOf:
+            - { type: string }
+            - { type: number }
+        paymentMethod: { type: string }
+        createdAt: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: integer }
+              productName: { type: string }
+              quantity: { type: integer }
+              unitPrice: { type: number }
+              lineTotal: { type: number }
+    SaleResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Sale' }
+    SaleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Sale' }
+        pagination: { $ref: '#/components/schemas/Pagination' }
+    Pagination:
+      type: object
+      properties:
+        limit: { type: integer }
+        offset: { type: integer }
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            message: { type: string }
+            details: { type: array, items: { type: object } }
+  responses:
+    BadRequest:
+      description: La solicitud no cumple las validaciones.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: No se encontró el recurso.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

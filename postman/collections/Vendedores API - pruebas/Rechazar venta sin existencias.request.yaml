@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/sales"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "paymentMethod": "cash",
+      "items": [
+        { "productId": {{productId}}, "quantity": 100 }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('No descuenta una venta sin existencias', function () {
+        pm.response.to.have.status(409);
+        pm.expect(pm.response.json().error).to.have.property('details');
+      });
+    language: text/javascript
+order: 7000

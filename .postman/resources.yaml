@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: 77aeb2cf-a258-4977-93dd-00af1f1281e7
+
+localResources:
+  specs:
+    - ../docs/openapi.yaml
+
+cloudResources:
+  collections:
+    ../postman/collections/Vendedores API - pruebas: 6661db07-127f-4065-9d60-26e33417212f

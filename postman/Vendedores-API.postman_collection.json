@@ -1,0 +1,168 @@
+{
+  "info": {
+    "_postman_id": "ec41d002-8f3c-4f4a-847c-54d51c97ff52",
+    "name": "Vendedores API - pruebas",
+    "description": "Pruebas de salud, productos, ventas, inventario y resumen diario. Ejecuta las solicitudes en orden.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3001/api" },
+    { "key": "productId", "value": "" },
+    { "key": "saleId", "value": "" },
+    { "key": "today", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Salud",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('API y base de datos disponibles', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data || pm.response.json()).to.have.property('database', 'connected');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Crear producto",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Agua de prueba\",\n  \"description\": \"Producto creado desde Postman\",\n  \"price\": 2500,\n  \"stock\": 10,\n  \"unit\": \"botella\"\n}" },
+        "url": "{{baseUrl}}/products"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Producto creado', function () {",
+        "  pm.response.to.have.status(201);",
+        "  const product = pm.response.json().data;",
+        "  pm.expect(product).to.have.property('id');",
+        "  pm.expect(product.stock).to.eql(10);",
+        "  pm.collectionVariables.set('productId', product.id);",
+        "  pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Listar productos",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products?limit=20&active=true" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Lista de productos', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data).to.be.an('array');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Consultar producto",
+      "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Consulta el producto creado', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('productId')));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Actualizar producto",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"price\": 2600\n}" },
+        "url": "{{baseUrl}}/products/{{productId}}"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Producto actualizado', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data.price).to.eql(2600);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Registrar venta",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"nequi\",\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 2 }\n  ]\n}" },
+        "url": "{{baseUrl}}/sales"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Venta guardada y total calculado', function () {",
+        "  pm.response.to.have.status(201);",
+        "  const sale = pm.response.json().data;",
+        "  pm.expect(sale.total).to.eql('5200.00');",
+        "  pm.collectionVariables.set('saleId', sale.id);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Rechazar venta sin existencias",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"paymentMethod\": \"cash\",\n  \"items\": [\n    { \"productId\": {{productId}}, \"quantity\": 100 }\n  ]\n}" },
+        "url": "{{baseUrl}}/sales"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('No descuenta una venta sin existencias', function () {",
+        "  pm.response.to.have.status(409);",
+        "  pm.expect(pm.response.json().error).to.have.property('details');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Consultar venta",
+      "request": { "method": "GET", "url": "{{baseUrl}}/sales/{{saleId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Venta con sus productos', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data.items).to.have.lengthOf(1);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Listar ventas",
+      "request": { "method": "GET", "url": "{{baseUrl}}/sales?from={{today}}&to={{today}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Ventas filtradas por fecha', function () {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().data).to.be.an('array');",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Resumen del día",
+      "request": { "method": "GET", "url": "{{baseUrl}}/reports/daily?date={{today}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Resumen de ventas del día', function () {",
+        "  pm.response.to.have.status(200);",
+        "  const report = pm.response.json().data;",
+        "  pm.expect(report.saleCount).to.be.at.least(1);",
+        "  pm.expect(report.total).to.be.at.least(5200);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Desactivar producto",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/products/{{productId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Producto desactivado sin borrar el historial', function () {",
+        "  pm.response.to.have.status(204);",
+      "});"
+      ] } }]
+    },
+    {
+      "name": "Validar datos incompletos",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"\",\n  \"price\": -1,\n  \"stock\": -5\n}" },
+        "url": "{{baseUrl}}/products"
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Informa errores de validación', function () {",
+        "  pm.response.to.have.status(400);",
+        "  pm.expect(pm.response.json().error.details).to.be.an('array');",
+        "});"
+      ] } }]
+    }
+  ]
+}

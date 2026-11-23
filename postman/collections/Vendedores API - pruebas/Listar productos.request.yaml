@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/products?limit=20&active=true"
+method: GET
+queryParams:
+  limit: "20"
+  active: "true"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Lista de productos', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().data).to.be.an('array');
+      });
+    language: text/javascript
+order: 3000

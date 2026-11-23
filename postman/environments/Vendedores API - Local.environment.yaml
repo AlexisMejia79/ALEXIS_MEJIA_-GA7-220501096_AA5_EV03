@@ -1,0 +1,4 @@
+name: Vendedores API - Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:3001/api'

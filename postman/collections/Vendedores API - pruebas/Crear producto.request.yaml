@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "Agua de prueba",
+      "description": "Producto creado desde Postman",
+      "price": 2500,
+      "stock": 10,
+      "unit": "botella"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Producto creado', function () {
+        pm.response.to.have.status(201);
+        const product = pm.response.json().data;
+        pm.expect(product).to.have.property('id');
+        pm.expect(product.stock).to.eql(10);
+        pm.collectionVariables.set('productId', product.id);
+        pm.collectionVariables.set('today', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));
+      });
+    language: text/javascript
+order: 2000

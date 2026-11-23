@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/reports/daily?date={{today}}"
+method: GET
+queryParams:
+  date: "{{today}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Resumen de ventas del día', function () {
+        pm.response.to.have.status(200);
+        const report = pm.response.json().data;
+        pm.expect(report.saleCount).to.be.at.least(1);
+        pm.expect(report.total).to.be.at.least(5200);
+      });
+    language: text/javascript
+order: 10000
