@@ -6,6 +6,8 @@ localResources:
   specs:
     - ../docs/openapi.yaml
 
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
 cloudResources:
   collections:
     ../postman/collections/Vendedores API - pruebas: 6661db07-127f-4065-9d60-26e33417212f
