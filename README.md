@@ -66,6 +66,16 @@ npm.cmd test
 
 Las pruebas validan autenticación y contraseñas, contratos de clientes y productos, cálculo de ventas y rechazo de existencias insuficientes.
 
+## Despliegue gratuito en Render
+
+El archivo `render.yaml` configura la API para Render. Conecta este repositorio como Blueprint y proporciona los valores de la base MySQL/MariaDB externa (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME`). Usa un proveedor que permita conexiones TLS desde Render y fija `DB_SSL=true`; configura `CORS_ORIGIN` con el origen HTTPS exacto del frontend. `JWT_SECRET` se genera de forma privada en Render.
+
+**Base recomendada: [TiDB Cloud Starter](https://www.pingcap.com/tidb-cloud-starter/)**, compatible con el protocolo MySQL. La cuota gratuita publicada es de hasta 5 GiB de almacenamiento de filas y 50 millones de unidades de solicitud al mes por instancia elegible; una instancia Free se limita automáticamente al alcanzar la cuota. Confirma los límites vigentes y crea solo una instancia **Starter/Free**, nunca una Scalable. En el [inicio rápido oficial](https://docs.pingcap.com/tidbcloud/tidb-cloud-quickstart/) crea una base dedicada, copia los datos de conexión en las variables `DB_*` y activa TLS (`DB_SSL=true`). No compartas estas credenciales ni las coloques en archivos versionados.
+
+Al arrancar, la API crea de forma idempotente las tablas base que falten y aplica migraciones; no elimina tablas ni registros existentes. En una instancia nueva, usa una base vacía dedicada.
+
+El servicio web gratuito de Render se suspende tras 15 minutos sin tráfico, puede tardar cerca de un minuto en reactivarse y está pensado para pruebas/proyectos personales, no para disponibilidad de producción. Render no ofrece MySQL administrado gratis; no uses su Postgres gratuito para este backend y revisa el precio, límite y requisitos de pago del proveedor MySQL antes de aprovisionar nada. No agregues método de pago ni habilites un plan de pago.
+
 ## Probar en Postman
 
 1. Inicia MySQL en XAMPP y ejecuta `npm.cmd start`.

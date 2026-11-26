@@ -14,6 +14,17 @@ async function runMigrations(connection = pool) {
       throw new Error('No fue posible asegurar la migración de la base de datos.');
     }
 
+    const schemaFile = path.resolve(__dirname, '..', '..', 'database', 'schema.sql');
+    const schemaSql = await fs.readFile(schemaFile, 'utf8');
+    const schemaStatements = schemaSql
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter((statement) => statement && !/^(CREATE\s+DATABASE|USE)\b/i.test(statement));
+
+    for (const statement of schemaStatements) {
+      await lockConnection.query(statement);
+    }
+
     await lockConnection.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version VARCHAR(120) NOT NULL,
