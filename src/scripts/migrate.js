@@ -3,6 +3,30 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const pool = require('../config/database');
 
+async function applyMigrationStatement(connection, statement) {
+  const indexMatch = statement.match(
+    /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?([A-Za-z0-9_]+)`?\s+ON\s+`?([A-Za-z0-9_]+)`?\s*\(/i
+  );
+
+  if (!indexMatch) {
+    await connection.query(statement);
+    return;
+  }
+
+  const [, indexName, tableName] = indexMatch;
+  const [existingIndexes] = await connection.execute(
+    `SELECT 1
+     FROM information_schema.statistics
+     WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?
+     LIMIT 1`,
+    [tableName, indexName]
+  );
+
+  if (!existingIndexes.length) {
+    await connection.query(statement);
+  }
+}
+
 async function runMigrations(connection = pool) {
   const lockConnection = await connection.getConnection();
   const lockName = 'vendedores-api-schema-migrations';
@@ -52,7 +76,7 @@ async function runMigrations(connection = pool) {
       const statements = sql.split(';').map((statement) => statement.trim()).filter(Boolean);
 
       for (const statement of statements) {
-        await lockConnection.query(statement);
+        await applyMigrationStatement(lockConnection, statement);
       }
 
       await lockConnection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [file]);

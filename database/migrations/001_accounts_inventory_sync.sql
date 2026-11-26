@@ -16,9 +16,10 @@ ALTER TABLE products
   ADD COLUMN IF NOT EXISTS image_attribution VARCHAR(255) NULL,
   ADD COLUMN IF NOT EXISTS sync_id CHAR(36) NULL,
   ADD COLUMN IF NOT EXISTS version INT UNSIGNED NOT NULL DEFAULT 1,
-  ADD COLUMN IF NOT EXISTS deleted_at DATETIME NULL,
-  ADD INDEX IF NOT EXISTS idx_products_tenant_name (tenant_id, name),
-  ADD UNIQUE INDEX IF NOT EXISTS uq_products_tenant_sync (tenant_id, sync_id);
+  ADD COLUMN IF NOT EXISTS deleted_at DATETIME NULL;
+
+CREATE INDEX idx_products_tenant_name ON products (tenant_id, name);
+CREATE UNIQUE INDEX uq_products_tenant_sync ON products (tenant_id, sync_id);
 
 UPDATE products SET sync_id = UUID() WHERE sync_id IS NULL;
 
@@ -27,10 +28,11 @@ ALTER TABLE sales
   ADD COLUMN IF NOT EXISTS user_id BIGINT UNSIGNED NULL,
   ADD COLUMN IF NOT EXISTS customer_id BIGINT UNSIGNED NULL,
   ADD COLUMN IF NOT EXISTS sync_id CHAR(36) NULL,
-  ADD COLUMN IF NOT EXISTS version INT UNSIGNED NOT NULL DEFAULT 1,
-  ADD INDEX IF NOT EXISTS idx_sales_tenant_created (tenant_id, created_at),
-  ADD INDEX IF NOT EXISTS idx_sales_tenant_seller_created (tenant_id, user_id, created_at),
-  ADD UNIQUE INDEX IF NOT EXISTS uq_sales_tenant_sync (tenant_id, sync_id);
+  ADD COLUMN IF NOT EXISTS version INT UNSIGNED NOT NULL DEFAULT 1;
+
+CREATE INDEX idx_sales_tenant_created ON sales (tenant_id, created_at);
+CREATE INDEX idx_sales_tenant_seller_created ON sales (tenant_id, user_id, created_at);
+CREATE UNIQUE INDEX uq_sales_tenant_sync ON sales (tenant_id, sync_id);
 
 UPDATE sales SET sync_id = UUID() WHERE sync_id IS NULL;
 
